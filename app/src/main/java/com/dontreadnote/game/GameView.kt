@@ -568,17 +568,6 @@ class GameView @JvmOverloads constructor(
         corridor?.let { image ->
             canvas.drawBitmap(image, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), imagePaint)
         }
-        // Движущиеся полосы на полу подчёркивают скорость бега.
-        paint.color = Color.argb(90, 255, 255, 255)
-        paint.strokeWidth = (height * 0.004f).coerceAtLeast(1f)
-        val motion = (gameTime * 28f) % 20f
-        for (i in 0..6) {
-            val z = (i * 20f + 100f - motion) % 120f
-            val y = groundYFor(z)
-            val half = width * 0.28f * persp(z)
-            canvas.drawLine(width / 2f - half, y, width / 2f + half, y, paint)
-        }
-        paint.strokeWidth = 1f
     }
 
     private fun drawWallItem(canvas: Canvas, w: WallItem) {
