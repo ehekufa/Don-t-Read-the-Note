@@ -21,7 +21,13 @@ jobs:
           distribution: temurin
           java-version: '17'
       - name: Install Android SDK 34
-        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+        shell: bash
+        run: |
+          set -o pipefail
+          sdkmanager 'platforms;android-34' 'build-tools;34.0.0' 2>&1 | tee sdk.log || {
+            tail -n 40 sdk.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          }
       - name: Set up Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
