@@ -249,21 +249,6 @@
                 android:textColor="#777777"
                 android:textSize="12sp" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:text="@string/controls_hint"
-                android:textColor="#777777"
-                android:textSize="12sp" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/obstacles_hint"
-                android:textColor="#777777"
-                android:textSize="12sp" />
         </LinearLayout>
     </FrameLayout>
 

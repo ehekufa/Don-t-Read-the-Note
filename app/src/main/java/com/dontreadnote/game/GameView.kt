@@ -134,6 +134,20 @@ class GameView @JvmOverloads constructor(
     private val corridor = loadImage("corridor.png")
     private val krisImage = loadImage("kris.png")
     private val chaserImage = loadImage("chaser.png")
+    private val krisRun2 = loadImage("kris-run2.png")
+    private val krisJump = loadImage("kris-jump.png")
+    private val chaserRun2 = loadImage("chaser-run2.png")
+    private val obstacleImages = mapOf(
+        ObstacleType.BACKPACK to loadImage("backpack.png"),
+        ObstacleType.DESK_BARRIER to loadImage("barrier.png"),
+        ObstacleType.BOOKS_WALL to loadImage("books.png"),
+        ObstacleType.PUDDLE to loadImage("puddle.png")
+    )
+    private val bonusImages = mapOf(
+        BonusKind.HEADPHONES to loadImage("headphones.png"),
+        BonusKind.LEMONADE to loadImage("lemonade.png"),
+        BonusKind.NOTE_PICKUP to loadImage("note.png")
+    )
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         color = Color.parseColor("#222222")
@@ -520,21 +534,23 @@ class GameView @JvmOverloads constructor(
         for (bonus in bonuses) layers.add(bonus.z to { drawBonus(canvas, bonus) })
         for (obstacle in obstacles) layers.add(obstacle.z to { drawObstacle(canvas, obstacle) })
         layers.add(playerZ to {
-            if (!blink) drawCharacter(canvas, krisImage, laneX(playerLane, playerZ),
-                groundYFor(playerZ) - jumpH * persp(playerZ), playerZ, true, slideT > 0f)
+            val frame = when {
+                !grounded -> krisJump ?: krisImage
+                sin(runCycle * 2f) >= 0f -> krisImage
+                else -> krisRun2 ?: krisImage
+            }
+            if (!blink) drawCharacter(canvas, frame, laneX(playerLane, playerZ),
+                groundYFor(playerZ), playerZ, true, slideT > 0f)
         })
         layers.add(chaserZ to {
             // Небольшой боковой сдвиг сохраняет обоих видимыми в одной дорожке.
             val x = laneX(playerLane, chaserZ) - width * 0.095f
-            drawCharacter(canvas, chaserImage, x, groundYFor(chaserZ), chaserZ, false, false)
+            val secondFrame = sin(runCycle * 2f) < 0f
+            drawCharacter(canvas, if (secondFrame) chaserRun2 ?: chaserImage else chaserImage,
+                x, groundYFor(chaserZ), chaserZ, false, false, mirror = secondFrame)
         })
         for ((_, draw) in layers.sortedByDescending { it.first }) draw()
 
-        if (state == State.PLAYING && gameTime < 3f) {
-            textPaint.textSize = 13f * densityScale()
-            textPaint.color = Color.parseColor("#333333")
-            canvas.drawText("Свайп ◀ ▶ — дорожка · ▲ — прыжок · ▼ — скольжение", width / 2f, height - 14f, textPaint)
-        }
         canvas.restore()
 
         if (state == State.FINALE) drawConfetti(canvas)
@@ -604,106 +620,49 @@ class GameView @JvmOverloads constructor(
         }
     }
 
-    private fun drawObstacle(canvas: Canvas, o: Obstacle) {
-        val s = persp(o.z)
-        val x = laneX(o.lane.toFloat(), o.z)
-        val gy = groundYFor(o.z)
-        when (o.type) {
-            ObstacleType.BACKPACK -> {
-                val w = 52f * s; val h = 44f * s
-                paint.color = Color.parseColor("#3A4A6B")
-                canvas.drawRect(x - w / 2f, gy - h, x + w / 2f, gy, paint)
-                paint.color = Color.parseColor("#2C3A55")
-                canvas.drawRect(x - w / 2f + 6f * s, gy - h + 8f * s, x + w / 2f - 6f * s, gy - 6f * s, paint)
-                paint.color = Color.parseColor("#F5C518")
-                canvas.drawRect(x - w / 2f + 8f * s, gy - h + 3f * s, x + w / 2f - 8f * s, gy - h + 9f * s, paint)
-            }
-            ObstacleType.DESK_BARRIER -> {
-                // Барьер сверху: проскользнуть под ним.
-                val w = 110f * s
-                val top = gy - 95f * s
-                val barH = 26f * s
-                paint.color = Color.parseColor("#8A6D4B")
-                canvas.drawRect(x - w / 2f, top, x + w / 2f, top + barH, paint)
-                paint.color = Color.parseColor("#6E5638")
-                canvas.drawRect(x - w / 2f, top, x - w / 2f + 8f * s, gy, paint)
-                canvas.drawRect(x + w / 2f - 8f * s, top, x + w / 2f, gy, paint)
-                paint.color = Color.WHITE
-                textPaint.textSize = 10f * s * densityScale()
-                canvas.drawText("ПАРТА ↓", x, top + barH / 2f + 4f * s, textPaint)
-            }
-            ObstacleType.BOOKS_WALL -> {
-                val w = 70f * s; val h = 85f * s
-                paint.color = Color.parseColor("#C0392B")
-                canvas.drawRect(x - w / 2f, gy - h, x + w / 2f, gy - h + 16f * s, paint)
-                paint.color = Color.parseColor("#2471A3")
-                canvas.drawRect(x - w / 2f + 4f * s, gy - h + 16f * s, x + w / 2f - 4f * s, gy - h + 32f * s, paint)
-                paint.color = Color.parseColor("#8A6D4B")
-                canvas.drawRect(x - w / 2f, gy - h + 32f * s, x + w / 2f, gy, paint)
-                paint.color = Color.WHITE
-                textPaint.textSize = 9f * s * densityScale()
-                canvas.drawText("УЧЕБНИКИ", x, gy - h + 12f * s, textPaint)
-            }
-            ObstacleType.PUDDLE -> {
-                val w = 110f * s
-                paint.color = Color.parseColor("#7FB3D5")
-                canvas.drawOval(RectF(x - w / 2f, gy - 7f * s, x + w / 2f, gy + 3f * s), paint)
-                paint.color = Color.parseColor("#333333")
-                textPaint.textSize = 10f * s * densityScale()
-                canvas.drawText("ЛУЖА", x, gy - 12f * s, textPaint)
-            }
+    private fun drawObstacle(canvas: Canvas, obstacle: Obstacle) {
+        val image = obstacleImages[obstacle.type] ?: return
+        val scale = persp(obstacle.z)
+        val x = laneX(obstacle.lane.toFloat(), obstacle.z)
+        val ground = groundYFor(obstacle.z)
+        // Размеры привязаны к высоте экрана и уменьшаются вдаль.
+        val h = height * scale * when (obstacle.type) {
+            ObstacleType.BACKPACK -> 0.15f
+            ObstacleType.DESK_BARRIER -> 0.23f
+            ObstacleType.BOOKS_WALL -> 0.23f
+            ObstacleType.PUDDLE -> 0.065f
         }
+        val w = h * image.width / image.height
+        canvas.drawBitmap(image, null, RectF(x - w / 2f, ground - h, x + w / 2f, ground), imagePaint)
     }
 
-    private fun drawBonus(canvas: Canvas, b: Bonus) {
-        val s = persp(b.z)
-        val x = laneX(b.lane.toFloat(), b.z)
-        val gy = groundYFor(b.z) - 45f * s + sin(b.bob) * 4f * s
-        when (b.kind) {
-            BonusKind.HEADPHONES -> {
-                paint.color = Color.parseColor("#222222")
-                paint.strokeWidth = 4f * s
-                canvas.drawArc(RectF(x - 16f * s, gy - 18f * s, x + 16f * s, gy + 10f * s), 180f, 180f, false, paint)
-                paint.strokeWidth = 1f
-                canvas.drawRect(x - 20f * s, gy - 4f * s, x - 10f * s, gy + 12f * s, paint)
-                canvas.drawRect(x + 10f * s, gy - 4f * s, x + 20f * s, gy + 12f * s, paint)
-            }
-            BonusKind.LEMONADE -> {
-                paint.color = Color.parseColor("#F5C518")
-                canvas.drawRect(x - 10f * s, gy - 14f * s, x + 10f * s, gy + 14f * s, paint)
-                paint.color = Color.parseColor("#E74C3C")
-                canvas.drawRect(x - 10f * s, gy - 2f * s, x + 10f * s, gy + 4f * s, paint)
-                paint.color = Color.parseColor("#333333")
-                canvas.drawLine(x + 4f * s, gy - 14f * s, x + 10f * s, gy - 22f * s, paint)
-            }
-            BonusKind.NOTE_PICKUP -> {
-                paint.color = Color.WHITE
-                canvas.drawRect(x - 12f * s, gy - 16f * s, x + 12f * s, gy + 16f * s, paint)
-                paint.color = Color.parseColor("#CCCCCC")
-                paint.strokeWidth = 1f
-                canvas.drawRect(x - 12f * s, gy - 16f * s, x + 12f * s, gy + 16f * s, paint)
-                paint.color = Color.parseColor("#333333")
-                textPaint.textSize = 11f * s * densityScale()
-                canvas.drawText(">3", x, gy + 4f * s, textPaint)
-            }
-        }
+    private fun drawBonus(canvas: Canvas, bonus: Bonus) {
+        val image = bonusImages[bonus.kind] ?: return
+        val scale = persp(bonus.z)
+        val x = laneX(bonus.lane.toFloat(), bonus.z)
+        val y = groundYFor(bonus.z) - height * 0.12f * scale + sin(bonus.bob) * height * 0.008f * scale
+        val h = height * 0.11f * scale
+        val w = h * image.width / image.height
+        canvas.drawBitmap(image, null, RectF(x - w / 2f, y - h / 2f, x + w / 2f, y + h / 2f), imagePaint)
     }
 
     private fun drawCharacter(
         canvas: Canvas, image: Bitmap?, x: Float, groundY: Float, z: Float,
-        isKris: Boolean, sliding: Boolean
+        isKris: Boolean, sliding: Boolean, mirror: Boolean = false
     ) {
         if (image == null) return
         val scale = persp(z)
         val h = height * 0.36f * scale * if (sliding) 0.55f else 1f
         val w = h * image.width / image.height * if (sliding) 1.25f else 1f
-        val bob = if (state == State.PLAYING && !sliding) abs(sin(runCycle * 2f)) * height * 0.007f else 0f
-        val y = groundY - bob
+        val airborne = isKris && !grounded
+        val bob = if (state == State.PLAYING && !sliding && !airborne) abs(sin(runCycle * 2f)) * height * 0.007f else 0f
+        val y = groundY - bob - if (airborne) jumpH * scale else 0f
         paint.color = Color.argb(65, 37, 38, 49)
         canvas.drawOval(RectF(x - w * 0.38f, groundY - height * 0.015f,
             x + w * 0.38f, groundY + height * 0.012f), paint)
         canvas.save()
-        canvas.rotate(if (sliding) 12f else sin(runCycle * 2f) * 2f, x, y)
+        canvas.rotate(if (sliding) 12f else if (airborne) 0f else sin(runCycle * 2f) * 2f, x, y)
+        if (mirror) canvas.scale(-1f, 1f, x, y)
         canvas.drawBitmap(image, null, RectF(x - w / 2f, y - h, x + w / 2f, y), imagePaint)
         canvas.restore()
         if (!isKris && (gap <= 1 || surrender)) {

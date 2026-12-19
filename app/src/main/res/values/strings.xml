@@ -12,7 +12,5 @@
     <string name="sound_off">🔇 Выкл</string>
     <string name="menu_title">Don\'t Read the Note &gt;3</string>
     <string name="menu_desc">Крис убегает с запиской. Ты — сзади. Уворачивайся, прыгай, скользи и лови бонусы. И постарайся не прочитать записку… хотя на 30-й секунде там кое-что мелькнёт.</string>
-    <string name="controls_hint">Свайп ◀ ▶ — дорожка · ▲ / тап — прыжок · ▼ — скольжение</string>
-    <string name="obstacles_hint">Рюкзак — прыжок · Парта — скольжение · Учебники — только в сторону · Лужа — не наступай</string>
     <string name="note_label">записка · не читай на бегу</string>
 </resources>
