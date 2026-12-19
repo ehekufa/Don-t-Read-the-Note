@@ -136,6 +136,10 @@ class GameView @JvmOverloads constructor(
     private val chaserImage = loadImage("chaser.png")
     private val krisRun2 = loadImage("kris-run2.png")
     private val krisJump = loadImage("kris-jump.png")
+    private val krisBody = loadImage("kris-body.png")
+    private val krisBodyRun2 = loadImage("kris-run2-body.png")
+    private val krisArmLeft = loadImage("kris-arm-left.png")
+    private val krisArmRight = loadImage("kris-arm-right.png")
     private val chaserRun2 = loadImage("chaser-run2.png")
     private val obstacleImages = mapOf(
         ObstacleType.BACKPACK to loadImage("backpack.png"),
@@ -650,9 +654,28 @@ class GameView @JvmOverloads constructor(
         canvas.drawOval(RectF(x - w * 0.38f, groundY - height * 0.015f,
             x + w * 0.38f, groundY + height * 0.012f), paint)
         canvas.save()
-        canvas.rotate(if (sliding) 12f else if (airborne) 0f else sin(runCycle * 2f) * 2f, x, y)
+        val stride = sin(runCycle * 2f)
+        val lean = if (sliding) 12f else if (airborne) 0f else if (isKris) -4f + stride else stride * 2f
+        canvas.rotate(lean, x, y)
         if (mirror) canvas.scale(-1f, 1f, x, y)
-        canvas.drawBitmap(image, null, RectF(x - w / 2f, y - h, x + w / 2f, y), imagePaint)
+        val destination = RectF(x - w / 2f, y - h, x + w / 2f, y)
+        val body = if (image === krisRun2) krisBodyRun2 else krisBody
+        if (isKris && !airborne && !sliding && body != null && krisArmLeft != null && krisArmRight != null) {
+            // Слои рук вращаются вокруг плеч в противоположные стороны;
+            // ноги при этом продолжают чередоваться между двумя кадрами.
+            canvas.drawBitmap(body, null, destination, imagePaint)
+            fun drawArm(arm: Bitmap, shoulderX: Float, shoulderY: Float, angle: Float) {
+                canvas.save()
+                canvas.rotate(angle, destination.left + destination.width() * shoulderX,
+                    destination.top + destination.height() * shoulderY)
+                canvas.drawBitmap(arm, null, destination, imagePaint)
+                canvas.restore()
+            }
+            drawArm(krisArmLeft, 78f / 374f, 220f / 768f, stride * 9f)
+            drawArm(krisArmRight, 228f / 374f, 208f / 768f, -stride * 9f)
+        } else {
+            canvas.drawBitmap(image, null, destination, imagePaint)
+        }
         canvas.restore()
         if (!isKris && (gap <= 1 || surrender)) {
             textPaint.color = Color.parseColor("#332D45")
