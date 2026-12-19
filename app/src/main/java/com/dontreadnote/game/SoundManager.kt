@@ -30,7 +30,7 @@ class SoundManager {
                 } else freq
                 val env = 1f - (i.toFloat() / n)
                 val v = if (square) {
-                    if (sin(2 * PI * f * t) >= 0) 1f else -1f
+                    if (sin(2 * PI * f * t) >= 0) 1.0 else -1.0
                 } else {
                     sin(2 * PI * f * t)
                 }
