@@ -159,7 +159,7 @@ class MainActivity : AppCompatActivity(), GameView.GameListener {
         hudTime.text = fmtTime(timeSec)
         hudCircle.text = circle.toString()
         hudDist.text = "$distM м"
-        hudGap.text = "Дистанция: " + "●".repeat(gap.coerceIn(0, 3)) + "○".repeat(3 - gap.coerceIn(0, 3))
+        hudGap.text = (if (gap <= 1) "Догоняет! " else "Отрыв: ") + "●".repeat(gap.coerceIn(0, 3)) + "○".repeat(3 - gap.coerceIn(0, 3))
     }
 
     override fun onNote(text: String, progress: Float, isSecret: Boolean) {

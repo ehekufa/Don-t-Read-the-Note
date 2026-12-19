@@ -1,6 +1,8 @@
 package com.dontreadnote.game
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -79,6 +81,8 @@ class GameView @JvmOverloads constructor(
     // --- Игровое состояние ---
     private var gameTime = 0f
     private var gap = 3 // 3..0, 0 = поймал
+    private var visibleGap = 3f // Плавное движение преследователя после столкновения/бонуса
+    private val playerZ = 32f
     private var playerLane = 0f // -1..1 плавно
     private var targetLane = 0
     private var jumpH = 0f
@@ -123,6 +127,13 @@ class GameView @JvmOverloads constructor(
 
     // --- Паинты (плоские цвета) ---
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val imagePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private fun loadImage(name: String): Bitmap? = try {
+        context.assets.open(name).use { BitmapFactory.decodeStream(it) }
+    } catch (_: Exception) { null }
+    private val corridor = loadImage("corridor.png")
+    private val krisImage = loadImage("kris.png")
+    private val chaserImage = loadImage("chaser.png")
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
         color = Color.parseColor("#222222")
@@ -143,6 +154,7 @@ class GameView @JvmOverloads constructor(
     fun startGame() {
         gameTime = 0f
         gap = 3
+        visibleGap = 3f
         playerLane = 0f
         targetLane = 0
         jumpH = 0f; jumpV = 0f; jumps = 0; grounded = true
@@ -245,6 +257,7 @@ class GameView @JvmOverloads constructor(
         invulnT = 1.0f
         soundManager?.thud()
         if (gap <= 0) {
+            visibleGap = 0f
             state = State.GAMEOVER
             listener?.onGameOver(distM(), circle())
         }
@@ -343,6 +356,7 @@ class GameView @JvmOverloads constructor(
 
         // Дорожка: плавный переход.
         playerLane += (targetLane - playerLane) * minOf(1f, dt * 10f)
+        visibleGap += (gap - visibleGap) * minOf(1f, dt * 3f)
 
         // Прыжок.
         if (!grounded) {
@@ -410,7 +424,7 @@ class GameView @JvmOverloads constructor(
         bonuses.removeAll { it.z < -12f || it.taken }
 
         // Столкновения (окно у игрока).
-        val pz = 14f
+        val pz = playerZ
         val laneNow = playerLane.roundToInt()
         for (o in obstacles) {
             if (o.hit || o.counted) continue
@@ -481,7 +495,7 @@ class GameView @JvmOverloads constructor(
     }
 
     // ---------- Перспектива ----------
-    private fun horizonY(): Float = height * 0.34f
+    private fun horizonY(): Float = height * 0.50f
     private fun persp(z: Float): Float = (1f - z / 115f).coerceIn(0.12f, 1.25f)
     private fun groundYFor(z: Float): Float = horizonY() + (height - horizonY()) * persp(z)
     private fun laneX(lane: Float, z: Float): Float {
@@ -499,35 +513,22 @@ class GameView @JvmOverloads constructor(
         }
         drawBackground(canvas)
 
-        // Дальние -> ближние.
-        val sortedObstacles = obstacles.sortedByDescending { it.z }
-        val sortedBonuses = bonuses.sortedByDescending { it.z }
-        for (b in sortedBonuses) drawBonus(canvas, b)
-        for (o in sortedObstacles) drawObstacle(canvas, o)
-
-        // Преследователь дальше (выше/меньше), Крис ближе.
-        val pz = 14f
-        val chaserZ = pz + gap * 5f
-        val chaserScale = persp(chaserZ)
+        // Меньший z ближе к камере: Крис впереди, преследователь сзади.
+        val chaserZ = (playerZ - visibleGap * 9f).coerceAtLeast(2f)
         val blink = invulnT > 0f && (System.currentTimeMillis() / 90) % 2 == 0L
-        if (!blink) {
-            drawRunner(
-                canvas,
-                laneX(playerLane, chaserZ),
-                groundYFor(chaserZ),
-                chaserScale,
-                skin = "#F2C9A0", hair = "#222222", shirt = "#E74C3C", pants = "#333333",
-                isKris = false, surrender = surrender, sliding = false, jumping = false
-            )
-            drawRunner(
-                canvas,
-                laneX(playerLane, pz),
-                groundYFor(pz) - jumpH * persp(pz),
-                persp(pz),
-                skin = "#FFE0BD", hair = "#8B5A2B", shirt = "#2471A3", pants = "#1A5276",
-                isKris = true, surrender = false, sliding = slideT > 0f, jumping = !grounded
-            )
-        }
+        val layers = mutableListOf<Pair<Float, () -> Unit>>()
+        for (bonus in bonuses) layers.add(bonus.z to { drawBonus(canvas, bonus) })
+        for (obstacle in obstacles) layers.add(obstacle.z to { drawObstacle(canvas, obstacle) })
+        layers.add(playerZ to {
+            if (!blink) drawCharacter(canvas, krisImage, laneX(playerLane, playerZ),
+                groundYFor(playerZ) - jumpH * persp(playerZ), playerZ, true, slideT > 0f)
+        })
+        layers.add(chaserZ to {
+            // Небольшой боковой сдвиг сохраняет обоих видимыми в одной дорожке.
+            val x = laneX(playerLane, chaserZ) - width * 0.095f
+            drawCharacter(canvas, chaserImage, x, groundYFor(chaserZ), chaserZ, false, false)
+        })
+        for ((_, draw) in layers.sortedByDescending { it.first }) draw()
 
         if (state == State.PLAYING && gameTime < 3f) {
             textPaint.textSize = 13f * densityScale()
@@ -546,40 +547,22 @@ class GameView @JvmOverloads constructor(
     private fun densityScale(): Float = (width / 960f).coerceIn(0.6f, 1.2f)
 
     private fun drawBackground(canvas: Canvas) {
-        val hy = horizonY()
-        // Стена.
-        paint.color = Color.parseColor("#F4F4F1")
-        canvas.drawRect(0f, 0f, width.toFloat(), hy, paint)
-        // Пол.
-        paint.color = Color.parseColor("#CFCFCA")
-        canvas.drawRect(0f, hy, width.toFloat(), height.toFloat(), paint)
-        // Боковые стены (трапеции).
-        paint.color = Color.parseColor("#E8E8E4")
-        val cx = width / 2f
-        // Левая стена: от края до vanishing point.
-        val wallPath = android.graphics.Path()
-        wallPath.moveTo(0f, 0f); wallPath.lineTo(cx - width * 0.06f, hy)
-        wallPath.lineTo(cx - width * 0.22f, height.toFloat()); wallPath.lineTo(0f, height.toFloat())
-        wallPath.close()
-        canvas.drawPath(wallPath, paint)
-        val wallPath2 = android.graphics.Path()
-        wallPath2.moveTo(width.toFloat(), 0f); wallPath2.lineTo(cx + width * 0.06f, hy)
-        wallPath2.lineTo(cx + width * 0.22f, height.toFloat()); wallPath2.lineTo(width.toFloat(), height.toFloat())
-        wallPath2.close()
-        canvas.drawPath(wallPath2, paint)
-
-        // Линии дорожек.
-        paint.color = Color.parseColor("#BDBDB8")
-        paint.strokeWidth = 2f
-        for (lane in listOf(-1f, 0f, 1f)) {
-            val xTop = laneX(lane, 100f)
-            val xBot = laneX(lane, 0f)
-            canvas.drawLine(xTop, hy, xBot, height.toFloat(), paint)
+        paint.color = Color.parseColor("#EAD9C9")
+        canvas.drawColor(paint.color)
+        corridor?.let { image ->
+            canvas.drawBitmap(image, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), imagePaint)
+        }
+        // Движущиеся полосы на полу подчёркивают скорость бега.
+        paint.color = Color.argb(90, 255, 255, 255)
+        paint.strokeWidth = (height * 0.004f).coerceAtLeast(1f)
+        val motion = (gameTime * 28f) % 20f
+        for (i in 0..6) {
+            val z = (i * 20f + 100f - motion) % 120f
+            val y = groundYFor(z)
+            val half = width * 0.28f * persp(z)
+            canvas.drawLine(width / 2f - half, y, width / 2f + half, y, paint)
         }
         paint.strokeWidth = 1f
-
-        // Элементы коридора на стенах.
-        for (w in wallItems.sortedByDescending { it.z }) drawWallItem(canvas, w)
     }
 
     private fun drawWallItem(canvas: Canvas, w: WallItem) {
@@ -706,76 +689,27 @@ class GameView @JvmOverloads constructor(
         }
     }
 
-    private fun drawRunner(
-        canvas: Canvas,
-        x: Float, groundY: Float, scale: Float,
-        skin: String, hair: String, shirt: String, pants: String,
-        isKris: Boolean, surrender: Boolean, sliding: Boolean, jumping: Boolean
+    private fun drawCharacter(
+        canvas: Canvas, image: Bitmap?, x: Float, groundY: Float, z: Float,
+        isKris: Boolean, sliding: Boolean
     ) {
-        val u = scale * densityScale() * 1.6f
-        val bob = if (!jumping && !surrender && !sliding) abs(sin(runCycle * 2f)) * 3f * u else 0f
-        val stumble = if (shakeT > 0f && isKris) sin(System.currentTimeMillis() / 40f) * 3f * u else 0f
+        if (image == null) return
+        val scale = persp(z)
+        val h = height * 0.36f * scale * if (sliding) 0.55f else 1f
+        val w = h * image.width / image.height * if (sliding) 1.25f else 1f
+        val bob = if (state == State.PLAYING && !sliding) abs(sin(runCycle * 2f)) * height * 0.007f else 0f
+        val y = groundY - bob
+        paint.color = Color.argb(65, 37, 38, 49)
+        canvas.drawOval(RectF(x - w * 0.38f, groundY - height * 0.015f,
+            x + w * 0.38f, groundY + height * 0.012f), paint)
         canvas.save()
-        canvas.translate(x + stumble, groundY - bob)
-        if (sliding) {
-            canvas.rotate(18f)
-            canvas.translate(0f, 10f * u)
-        }
-
-        // Ноги.
-        paint.color = Color.parseColor(pants)
-        paint.strokeWidth = 7f * u
-        paint.strokeCap = Paint.Cap.ROUND
-        val swing = if (!jumping && !surrender && !sliding) sin(runCycle * 2f) * 10f * u else 0f
-        canvas.drawLine(0f, -28f * u, swing, 0f, paint)
-        canvas.drawLine(0f, -28f * u, -swing, 0f, paint)
-
-        // Тело.
-        paint.color = Color.parseColor(shirt)
-        val bodyRect = RectF(-13f * u, -58f * u, 13f * u, -26f * u)
-        canvas.drawRoundRect(bodyRect, 7f * u, 7f * u, paint)
-
-        // Голова.
-        paint.color = Color.parseColor(skin)
-        canvas.drawCircle(0f, -70f * u, 13f * u, paint)
-        paint.color = Color.parseColor(hair)
-        canvas.drawArc(RectF(-13f * u, -83f * u, 13f * u, -57f * u), 180f, 180f, true, paint)
-        if (isKris) canvas.drawRect(-13f * u, -74f * u, 13f * u, -68f * u, paint)
-        paint.color = Color.BLACK
-        canvas.drawCircle(5f * u, -70f * u, 1.8f * u, paint)
-
-        // Руки.
-        paint.color = Color.parseColor(skin)
-        paint.strokeWidth = 6f * u
-        if (surrender) {
-            canvas.drawLine(-8f * u, -52f * u, -20f * u, -72f * u, paint)
-            canvas.drawLine(8f * u, -52f * u, 20f * u, -72f * u, paint)
-        } else if (isKris) {
-            canvas.drawLine(8f * u, -50f * u, 20f * u, -42f * u, paint)
-            paint.color = Color.WHITE
-            canvas.drawRect(18f * u, -52f * u, 34f * u, -40f * u, paint)
-            paint.color = Color.parseColor("#CCCCCC")
-            paint.strokeWidth = 1f
-            canvas.drawRect(18f * u, -52f * u, 34f * u, -40f * u, paint)
-            paint.color = Color.parseColor("#333333")
-            textPaint.textSize = 8f * u
-            canvas.drawText(">3", 26f * u, -43f * u, textPaint)
-        } else {
-            canvas.drawLine(8f * u, -50f * u, 24f * u, -46f * u, paint)
-            canvas.drawLine(-8f * u, -50f * u, -14f * u, -34f + swing * 0.5f, paint)
-        }
+        canvas.rotate(if (sliding) 12f else sin(runCycle * 2f) * 2f, x, y)
+        canvas.drawBitmap(image, null, RectF(x - w / 2f, y - h, x + w / 2f, y), imagePaint)
         canvas.restore()
-
-        // Подпись над преследователем.
-        if (!isKris && !surrender && gap <= 2) {
-            paint.color = Color.parseColor("#333333")
-            textPaint.textSize = 14f * u
-            canvas.drawText(if (gap == 2) ">3" else ">3 !", x, groundY - 100f * u, textPaint)
-        }
-        if (surrender) {
-            paint.color = Color.parseColor("#333333")
-            textPaint.textSize = 14f * u
-            canvas.drawText("<3", x, groundY - 100f * u, textPaint)
+        if (!isKris && (gap <= 1 || surrender)) {
+            textPaint.color = Color.parseColor("#332D45")
+            textPaint.textSize = height * 0.045f
+            canvas.drawText(if (surrender) "<3" else ">3 !", x, y - h - height * 0.015f, textPaint)
         }
     }
 
