@@ -352,7 +352,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:text="С Днём Рождения, Крис! 22.12 &lt;3"
+                    android:text="Приди на ДР! &gt;3&#160;&#160; 22.12"
                     android:textColor="@color/ink"
                     android:textSize="22sp"
                     android:textStyle="bold" />
