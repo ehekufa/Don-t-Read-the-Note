@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Don\'t Read the Note</string>
+    <string name="subtitle">22.12 Special Edition</string>
+    <string name="play">▶ Бежать!</string>
+    <string name="retry">↻ Попробовать снова</string>
+    <string name="to_menu">В меню</string>
+    <string name="continue_run">▶ Бежать дальше (Рекорд)</string>
+    <string name="resume">▶ Продолжить</string>
+    <string name="pause">⏸</string>
+    <string name="sound_on">🔊 Звук</string>
+    <string name="sound_off">🔇 Выкл</string>
+    <string name="menu_title">Don\'t Read the Note &gt;3</string>
+    <string name="menu_desc">Крис убегает с запиской. Ты — сзади. Уворачивайся, прыгай, скользи и лови бонусы. И постарайся не прочитать записку… хотя на 30-й секунде там кое-что мелькнёт.</string>
+    <string name="note_label">записка · не читай на бегу</string>
+</resources>

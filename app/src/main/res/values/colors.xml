@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page_bg">#E9E9E7</color>
+    <color name="ink">#222222</color>
+    <color name="muted">#666666</color>
+    <color name="card_bg">#FFFFFF</color>
+    <color name="card_border">#D9D9D6</color>
+    <!-- Серенькие полупрозрачные кнопки (без градиентов) -->
+    <color name="btn_gray">#8C6B6B6E</color>
+    <color name="btn_gray_pressed">#A66B6B6E</color>
+    <color name="btn_gray_ghost">#4D6B6B6E</color>
+    <color name="pill_gray">#8C6B6B6E</color>
+    <color name="overlay_bg">#B8F4F4F1</color>
+</resources>

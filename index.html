@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Don't Read the Note — 22.12 Special Edition</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    background:#e9e9e7;
+    color:#222;
+    display:flex; flex-direction:column; align-items:center;
+    padding:14px 12px 24px;
+    min-height:100vh;
+  }
+  .topbar{
+    width:min(1020px,100%);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    margin-bottom:10px;
+  }
+  .brand h1{font-size:20px; letter-spacing:-.02em; line-height:1.1}
+  .brand p{font-size:12px; color:#666; margin-top:2px; letter-spacing:.06em; text-transform:uppercase}
+  .top-actions{display:flex; gap:8px; align-items:center}
+
+  /* Серенькие полупрозрачные кнопки — без градиентов */
+  .btn{
+    appearance:none; border:1px solid rgba(255,255,255,.55);
+    background:rgba(105,105,110,.42);
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+    color:#fff; font:600 14px/1 system-ui, sans-serif;
+    padding:11px 18px; border-radius:999px; cursor:pointer;
+    transition:background .15s, transform .1s;
+    user-select:none; white-space:nowrap;
+  }
+  .btn:hover{background:rgba(105,105,110,.62)}
+  .btn:active{transform:scale(.97)}
+  .btn.big{font-size:17px; padding:15px 30px; border-radius:999px}
+  .btn.small{padding:8px 14px; font-size:13px}
+  .btn.ghost{background:rgba(105,105,110,.28)}
+  .btn.ghost:hover{background:rgba(105,105,110,.45)}
+  .btn.icon{width:40px;height:40px;padding:0;display:grid;place-items:center;font-size:18px;border-radius:50%}
+
+  .stage{
+    width:min(1020px,100%);
+    position:relative;
+    border-radius:18px; overflow:hidden;
+    background:#fff;
+    border:1px solid #d8d8d5;
+    box-shadow:0 1px 0 rgba(0,0,0,.06);
+    aspect-ratio:16/9;
+    max-height:72vh;
+  }
+  canvas#game{width:100%;height:100%;display:block;background:#f4f4f1}
+
+  /* HUD */
+  .hud{
+    position:absolute; left:10px; right:10px; top:10px;
+    display:flex; justify-content:space-between; align-items:flex-start; gap:8px;
+    pointer-events:none; z-index:5;
+  }
+  .hud .group{display:flex; gap:6px; flex-wrap:wrap}
+  .pill{
+    background:rgba(105,105,110,.42);
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+    border:1px solid rgba(255,255,255,.45);
+    color:#fff; font-size:12px; font-weight:700; letter-spacing:.02em;
+    padding:7px 11px; border-radius:999px;
+  }
+  .pill b{font-weight:800}
+  .hud .btn{pointer-events:auto}
+
+  /* Записка сверху */
+  .note{
+    position:absolute; left:50%; transform:translateX(-50%); top:52px;
+    width:min(540px, 86%);
+    background:#fff;
+    border:1px solid #d9d9d6;
+    border-radius:10px;
+    padding:12px 16px 10px;
+    z-index:4;
+    box-shadow:0 2px 0 rgba(0,0,0,.07);
+    text-align:center;
+  }
+  .note .label{font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#999; font-weight:700; margin-bottom:4px}
+  .note .text{
+    font-size:clamp(14px, 2.2vw, 19px); font-weight:700; line-height:1.3; min-height:48px;
+    display:flex; align-items:center; justify-content:center; color:#222;
+  }
+  .note .bar{height:5px; background:#e7e7e4; border-radius:99px; overflow:hidden; margin-top:8px}
+  .note .bar i{display:block; height:100%; width:0%; background:#333; border-radius:99px}
+  .note.glitch{outline:2px solid #222}
+  .note.secret{background:#222; color:#fff}
+  .note.secret .text{color:#fff}
+  .note.secret .label{color:#bbb}
+
+  /* Оверлеи */
+  .overlay{
+    position:absolute; inset:0; z-index:10;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:20px; gap:12px;
+    background:rgba(244,244,241,.72);
+    -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+  }
+  .overlay.hidden{display:none}
+  .overlay h2{font-size:clamp(24px,4vw,38px); letter-spacing:-.03em; line-height:1.05}
+  .overlay p{font-size:14px; color:#555; max-width:520px; line-height:1.5}
+  .overlay .row{display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:6px}
+  .sheet{
+    background:#fff; border:1px solid #d9d9d6; border-radius:12px;
+    padding:14px 18px; max-width:520px; width:100%;
+    box-shadow:0 2px 0 rgba(0,0,0,.06);
+  }
+  .sheet .big{font-size:20px; font-weight:800; line-height:1.25}
+  .hint{font-size:12px; color:#777}
+  .kbd{
+    display:inline-block; background:rgba(105,105,110,.42); color:#fff;
+    border:1px solid rgba(255,255,255,.5); border-radius:6px; padding:2px 7px; font-size:11px; font-weight:700;
+  }
+  .bottombar{
+    width:min(1020px,100%); margin-top:10px;
+    display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;
+  }
+  .bottombar .hint{font-size:12px}
+  .flash{
+    position:absolute; inset:0; background:#fff; opacity:0; pointer-events:none; z-index:8;
+  }
+  @media (max-width:640px){
+    .note{top:46px; padding:8px 10px}
+    .note .text{min-height:40px}
+    .brand h1{font-size:16px}
+    .btn.big{padding:12px 22px; font-size:15px}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>Don't Read the Note</h1>
+    <p>22.12 Special Edition · раннер</p>
+  </div>
+  <div class="top-actions">
+    <button class="btn small" id="soundBtn" title="Звук">🔊 Звук</button>
+    <button class="btn small ghost" id="menuBtnTop">В меню</button>
+  </div>
+</div>
+
+<div class="stage" id="stage">
+  <canvas id="game" width="960" height="540"></canvas>
+  <div class="flash" id="flash"></div>
+
+  <!-- HUD -->
+  <div class="hud" id="hud" style="display:none">
+    <div class="group">
+      <span class="pill">⏱ <b id="hudTime">0:00</b></span>
+      <span class="pill">Круг <b id="hudCircle">1</b></span>
+      <span class="pill">📏 <b id="hudDist">0 м</b></span>
+    </div>
+    <div class="group">
+      <span class="pill" id="hudGap">Дистанция: ●●●</span>
+      <button class="btn icon" id="pauseBtn" title="Пауза">⏸</button>
+    </div>
+  </div>
+
+  <!-- Записка -->
+  <div class="note" id="note" style="display:none">
+    <div class="label">записка · не читай на бегу</div>
+    <div class="text" id="noteText">Эй, верни обратно, это вообще-то секрет! &gt;3</div>
+    <div class="bar"><i id="noteBar"></i></div>
+  </div>
+
+  <!-- Меню -->
+  <div class="overlay" id="menu">
+    <div class="sheet">
+      <div class="big">Don't Read the Note &gt;3</div>
+      <p style="margin-top:6px">Крис убегает с запиской. Ты — сзади. Прыгай через рюкзаки и учебники, лови наушники и лимонад, чтобы оторваться. И постарайся не прочитать записку… хотя на 30-й секунде там кое-что мелькнёт.</p>
+    </div>
+    <div class="row">
+      <button class="btn big" id="playBtn">▶ Бежать!</button>
+    </div>
+    <p class="hint">Лучший рекорд: <b id="bestMenu">0 м</b> &nbsp;·&nbsp; <span class="kbd">Пробел</span> / тап — прыжок, двойной — выше</p>
+    <p class="hint">Рюкзак — 1 прыжок · Парта / учебники — двойной · Лужа — скольжение</p>
+  </div>
+
+  <!-- Поражение -->
+  <div class="overlay hidden" id="gameover">
+    <h2>Почти дочитала!<br>Но я быстрее &gt;3</h2>
+    <p id="goStats">Ты продержалась 0 м · Круг 1</p>
+    <div class="row">
+      <button class="btn big" id="retryBtn">↻ Попробовать снова</button>
+      <button class="btn" id="goMenuBtn">В меню</button>
+    </div>
+    <p class="hint">Мгновенный рестарт — без задержек</p>
+  </div>
+
+  <!-- Финал минуты -->
+  <div class="overlay hidden" id="finale">
+    <div class="sheet">
+      <div class="big">С Днём Рождения, Крис! 22.12 &lt;3</div>
+      <p style="margin-top:6px" id="finaleText">Ладно, сдаюсь. Бежим дальше?</p>
+    </div>
+    <div class="row">
+      <button class="btn big" id="continueBtn">▶ Бежать дальше (Рекорд)</button>
+      <button class="btn" id="finaleMenuBtn">В меню</button>
+    </div>
+    <p class="hint">Следующий круг — быстрее и чаще препятствия. Пасхалка снова на +30 сек.</p>
+  </div>
+
+  <!-- Пауза -->
+  <div class="overlay hidden" id="pauseOverlay">
+    <h2>Пауза</h2>
+    <div class="row">
+      <button class="btn big" id="resumeBtn">▶ Продолжить</button>
+      <button class="btn" id="pauseMenuBtn">В меню</button>
+    </div>
+  </div>
+</div>
+
+<div class="bottombar">
+  <span class="hint">Управление: <span class="kbd">Пробел</span> / <span class="kbd">↑</span> / клик / тап — прыжок (×2 — двойной) · <span class="kbd">P</span> — пауза · <span class="kbd">Enter</span> — старт</span>
+  <span class="hint" id="bestBottom">Рекорд: 0 м</span>
+</div>
+
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const W = 960, H = 540;
+  const GROUND_Y = 430;
+
+  const $ = id => document.getElementById(id);
+  const menuEl=$('menu'), goEl=$('gameover'), finEl=$('finale'), pauseEl=$('pauseOverlay');
+  const hudEl=$('hud'), noteEl=$('note'), noteText=$('noteText'), noteBar=$('noteBar'), flashEl=$('flash');
+
+  // ---------- Звук (WebAudio, без файлов) ----------
+  let audioCtx=null, soundOn = localStorage.getItem('drn_sound')!=='off';
+  function ac(){ if(!audioCtx) audioCtx=new (window.AudioContext||window.webkitAudioContext)(); if(audioCtx.state==='suspended') audioCtx.resume(); return audioCtx; }
+  function tone(freq, dur, type='sine', vol=0.15, slideTo=null, delay=0){
+    if(!soundOn) return;
+    try{
+      const a=ac(), o=a.createOscillator(), g=a.createGain();
+      o.type=type; o.frequency.setValueAtTime(freq, a.currentTime+delay);
+      if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, a.currentTime+delay+dur);
+      g.gain.setValueAtTime(vol, a.currentTime+delay);
+      g.gain.exponentialRampToValueAtTime(0.001, a.currentTime+delay+dur);
+      o.connect(g).connect(a.destination); o.start(a.currentTime+delay); o.stop(a.currentTime+delay+dur+0.02);
+    }catch(e){}
+  }
+  function noise(dur=0.08, vol=0.12, delay=0){
+    if(!soundOn) return;
+    try{
+      const a=ac(), len=Math.floor(a.sampleRate*dur), buf=a.createBuffer(1,len,a.sampleRate), d=buf.getChannelData(0);
+      for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
+      const s=a.createBufferSource(); s.buffer=buf;
+      const g=a.createGain(); g.gain.value=vol;
+      const f=a.createBiquadFilter(); f.type='highpass'; f.frequency.value=1200;
+      s.connect(f).connect(g).connect(a.destination); s.start(a.currentTime+delay);
+    }catch(e){}
+  }
+  const sJump=()=>{ tone(500,0.18,'sine',0.12,900); };
+  const sDouble=()=>{ tone(700,0.18,'sine',0.12,1200); };
+  const sThud=()=>{ tone(120,0.18,'sine',0.25,60); noise(0.08,0.15); };
+  const sPage=()=>{ noise(0.12,0.1); };
+  const sGlitch=()=>{ tone(1200,0.05,'square',0.08); tone(300,0.05,'square',0.08,null,0.05); tone(1500,0.05,'square',0.08,null,0.1); };
+  const sBonus=()=>{ tone(880,0.12,'sine',0.14); tone(1320,0.16,'sine',0.14,null,0.09); };
+  const sFanfare=()=>{ [523,659,784,1046].forEach((f,i)=>tone(f,0.22,'triangle',0.16,null,i*0.12)); };
+  const sSlip=()=>{ tone(900,0.3,'sine',0.1,200); };
+
+  function updateSoundBtn(){ $('soundBtn').textContent = soundOn ? '🔊 Звук' : '🔇 Выкл'; }
+  updateSoundBtn();
+  $('soundBtn').addEventListener('click',()=>{ soundOn=!soundOn; localStorage.setItem('drn_sound', soundOn?'on':'off'); updateSoundBtn(); if(soundOn) sBonus(); });
+
+  // ---------- Состояние ----------
+  let state='menu'; // menu | playing | paused | gameover | finale
+  let gameTime=0, lastTs=0, runCycle=0, shakeT=0, invulnT=0, slipT=0, burstT=0;
+  let gap=3; // 3..0
+  let obstacles=[], bonuses=[], confetti=[], bgScroll=0, spawnT=0, bonusSpawnT=2;
+  let easterEggCircle=-1, easterEggPhase=0; // 0 none, 1 secret visible
+  let finaleShownForCircle=0;
+  let best = parseInt(localStorage.getItem('drn_best')||'0',10);
+  let chaserSurrender=false;
+
+  const kris={x:600,y:GROUND_Y,vy:0,w:34,h:66,jumps:0,grounded:true};
+  const chaser={x:200,y:GROUND_Y,vy:0};
+
+  function circle(){ return Math.floor(gameTime/60)+1; }
+  function timeInCircle(){ return gameTime%60; }
+  function speed(){
+    const c=circle();
+    let s=300 + (c-1)*55 + Math.min(90, gameTime*0.6);
+    if(burstT>0) s+=90;
+    if(slipT>0) s*=0.55;
+    return s;
+  }
+  function distM(){ return Math.floor(gameTime*9 + (circle()-1)*40); }
+
+  function updateBestUI(){
+    $('bestMenu').textContent = best+' м';
+    $('bestBottom').textContent = 'Рекорд: '+best+' м';
+  }
+  updateBestUI();
+
+  // ---------- Тексты записки ----------
+  const SECRET='Крис, извини что пишу, но ты мне нравишься <3';
+  const AFTER_SECRET='Ой, показалось... беги дальше! >3';
+  function noteTextFor(t, c){
+    if(c===1){
+      if(t<10) return 'Эй, верни обратно, это вообще-то секрет! >3';
+      if(t<20) return 'Стой, не читай на бегу, споткнёшься же >3';
+      if(t<30) return 'Ладно, раз уж ты всё равно не отдаёшь...';
+      if(t<45) return 'Учёба и оценки — фигня, зато ты самая прикольная девчонка.';
+      return 'Я специально сделал эту игру для тебя, чтобы ты могла играть каждый день.';
+    } else if(c===2){
+      if(t<10) return 'Ого, ты ещё бежишь?! Ну держись, теперь быстрее >3';
+      if(t<20) return 'Вторая перемена! Препятствий больше, не зевай >3';
+      if(t<30) return 'Держись, я почти сдался... почти.';
+      if(t<45) return 'Ты самая прикольная, помнишь? Беги дальше <3';
+      return 'Ещё круг — и новый рекорд. Я верю в тебя!';
+    } else {
+      if(t<15) return 'Круг '+c+' — режим легенды! Ты лучшая >3';
+      if(t<30) return 'Легенды не останавливаются. Беги!';
+      if(t<45) return 'Ещё чуть-чуть до следующей минуты <3';
+      return 'Круг '+c+' почти пройден. Ты супер!';
+    }
+  }
+  let lastNote='';
+  function refreshNote(){
+    const t=timeInCircle(), c=circle();
+    let txt;
+    if(easterEggPhase===1) txt=SECRET;
+    else if(easterEggPhase===2 && t<32) txt=AFTER_SECRET;
+    else txt=noteTextFor(t,c);
+    if(txt!==lastNote){ lastNote=txt; noteText.textContent=txt; if(txt===SECRET){} else sPage(); }
+    noteEl.classList.toggle('secret', easterEggPhase===1);
+    noteEl.classList.toggle('glitch', easterEggPhase===1);
+    // прогресс до следующей фразы (10 сек)
+    const stage = Math.floor(t/10);
+    const p = ((t - stage*10)/10)*100;
+    noteBar.style.width = p+'%';
+  }
+
+  // ---------- Управление ----------
+  function jump(){
+    if(state!=='playing') return;
+    if(slipT>0) return;
+    if(kris.grounded){ kris.vy=-640; kris.grounded=false; kris.jumps=1; sJump(); }
+    else if(kris.jumps<2){ kris.vy=-700; kris.jumps=2; sDouble(); }
+  }
+  window.addEventListener('keydown',e=>{
+    if(e.code==='Space'||e.code==='ArrowUp'||e.code==='KeyW'){ e.preventDefault(); if(state==='playing') jump(); else if(state==='menu') startGame(); else if(state==='gameover') startGame(); }
+    if(e.code==='Enter'){ if(state==='menu'||state==='gameover') startGame(); else if(state==='finale') continueEndless(); }
+    if(e.code==='KeyP'){ if(state==='playing') pauseGame(); else if(state==='paused') resumeGame(); }
+  });
+  canvas.addEventListener('pointerdown',e=>{ e.preventDefault(); e.stopPropagation(); if(state==='playing') jump(); });
+  $('stage').addEventListener('pointerdown',e=>{
+    // тап по сцене во время игры = прыжок, но не по кнопкам
+    if(state==='playing' && !e.target.closest('button')) jump();
+  });
+
+  // ---------- Препятствия и бонусы ----------
+  function spawnObstacle(){
+    const c=circle();
+    const r=Math.random();
+    let type;
+    if(r<0.42) type='backpack';
+    else if(r<0.78) type='desk';
+    else type='puddle';
+    const base={x:W+40, type, hit:false};
+    if(type==='backpack') Object.assign(base,{w:52,h:44});
+    if(type==='desk') Object.assign(base,{w:64,h:92});
+    if(type==='puddle') Object.assign(base,{w:110,h:14});
+    obstacles.push(base);
+  }
+  function spawnBonus(){
+    const kinds=['🎧','🥤'];
+    bonuses.push({x:W+40, y:GROUND_Y-130-Math.random()*40, kind:kinds[Math.floor(Math.random()*kinds.length)], taken:false, bob:Math.random()*6});
+  }
+
+  // ---------- Старт / пауза / финал ----------
+  function resetRun(){
+    gameTime=0; gap=3; obstacles=[]; bonuses=[]; confetti=[];
+    kris.y=GROUND_Y; kris.vy=0; kris.jumps=0; kris.grounded=true;
+    shakeT=0; invulnT=0; slipT=0; burstT=0;
+    spawnT=0.6; bonusSpawnT=2.5; easterEggCircle=-1; easterEggPhase=0; finaleShownForCircle=0;
+    chaserSurrender=false; lastNote='';
+  }
+  function showOnly(el){
+    [menuEl,goEl,finEl,pauseEl].forEach(e=>e.classList.add('hidden'));
+    if(el) el.classList.remove('hidden');
+  }
+  function startGame(){
+    ac(); resetRun(); state='playing';
+    showOnly(null); hudEl.style.display='flex'; noteEl.style.display='block';
+    sPage();
+  }
+  function pauseGame(){ if(state!=='playing')return; state='paused'; showOnly(pauseEl); }
+  function resumeGame(){ if(state!=='paused')return; state='playing'; showOnly(null); }
+  function toMenu(){
+    state='menu'; showOnly(menuEl); hudEl.style.display='none'; noteEl.style.display='none';
+    updateBestUI();
+  }
+  function gameOver(){
+    state='gameover';
+    const d=distM();
+    if(d>best){ best=d; localStorage.setItem('drn_best',String(best)); }
+    $('goStats').textContent='Ты продержалась '+d+' м · Круг '+circle()+' · Рекорд: '+best+' м';
+    showOnly(goEl); hudEl.style.display='none'; noteEl.style.display='none';
+    sThud();
+  }
+  function showFinale(){
+    state='finale'; chaserSurrender=true;
+    const d=distM();
+    if(d>best){ best=d; localStorage.setItem('drn_best',String(best)); }
+    $('finaleText').textContent='Круг '+circle()+' пройден · '+d+' м · Рекорд: '+best+' м. Бежим дальше?';
+    showOnly(finEl);
+    sFanfare();
+    // конфетти
+    confetti=[];
+    const colors=['#333','#777','#bbb','#e0e0e0','#f5c518','#ff8fa3'];
+    for(let i=0;i<90;i++) confetti.push({x:Math.random()*W, y:-20-Math.random()*200, vx:(Math.random()-0.5)*60, vy:120+Math.random()*160, w:6+Math.random()*6, h:8+Math.random()*8, c:colors[i%colors.length], rot:Math.random()*6.28, vr:(Math.random()-0.5)*6});
+  }
+  function continueEndless(){
+    // плавный переход на следующий круг: убираем препятствия, даём передышку
+    obstacles=[]; bonuses=[]; spawnT=1.2;
+    chaserSurrender=false; gap=Math.min(3,gap+1);
+    state='playing'; showOnly(null);
+    sPage();
+  }
+
+  $('playBtn').addEventListener('click',startGame);
+  $('retryBtn').addEventListener('click',startGame);
+  $('goMenuBtn').addEventListener('click',toMenu);
+  $('continueBtn').addEventListener('click',continueEndless);
+  $('finaleMenuBtn').addEventListener('click',toMenu);
+  $('resumeBtn').addEventListener('click',resumeGame);
+  $('pauseMenuBtn').addEventListener('click',toMenu);
+  $('menuBtnTop').addEventListener('click',toMenu);
+  $('pauseBtn').addEventListener('click',()=>{ if(state==='playing')pauseGame(); else if(state==='paused')resumeGame(); });
+
+  // ---------- Рисование фона (коридор, плоский, без градиентов) ----------
+  function drawBG(dt){
+    // стена и пол
+    ctx.fillStyle='#f4f4f1'; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#e8e8e4'; ctx.fillRect(0,0,W,GROUND_Y-40);
+    ctx.fillStyle='#dcdcd8'; ctx.fillRect(0,GROUND_Y-40,W,40);
+    ctx.fillStyle='#cfcfca'; ctx.fillRect(0,GROUND_Y,W,H-GROUND_Y);
+    // линия пола
+    ctx.fillStyle='#bdbdb8'; ctx.fillRect(0,GROUND_Y,W,3);
+
+    // пролетающие элементы: двери, шкафчики, окна, доска
+    const off = bgScroll % 480;
+    for(let i=-1;i<4;i++){
+      const x = i*480 - off;
+      const kind = Math.floor((bgScroll/480)+i) % 4;
+      if(kind===0){ // дверь класса
+        ctx.fillStyle='#fff'; ctx.fillRect(x+30,120,110,270);
+        ctx.strokeStyle='#c9c9c4'; ctx.lineWidth=2; ctx.strokeRect(x+30,120,110,270);
+        ctx.fillStyle='#333'; ctx.font='700 13px system-ui'; ctx.textAlign='center';
+        ctx.fillText('КЛАСС', x+85, 145);
+        ctx.fillStyle='#999'; ctx.fillRect(x+115,250,14,5);
+      } else if(kind===1){ // шкафчики
+        for(let s=0;s<3;s++){
+          ctx.fillStyle= s%2? '#e2e2de':'#d5d5d0';
+          ctx.fillRect(x+20+s*52,150,48,240);
+          ctx.strokeStyle='#bcbcb6'; ctx.strokeRect(x+20+s*52,150,48,240);
+          ctx.fillStyle='#888'; ctx.fillRect(x+38+s*52,260,12,4);
+        }
+      } else if(kind===2){ // окна
+        ctx.fillStyle='#fff'; ctx.fillRect(x+30,110,150,150);
+        ctx.strokeStyle='#c9c9c4'; ctx.lineWidth=2; ctx.strokeRect(x+30,110,150,150);
+        ctx.beginPath(); ctx.moveTo(x+105,110); ctx.lineTo(x+105,260); ctx.moveTo(x+30,185); ctx.lineTo(x+180,185); ctx.stroke();
+        ctx.fillStyle='#eef2f5'; ctx.fillRect(x+34,114,66,67);
+      } else { // доска
+        ctx.fillStyle='#2f3a3a'; ctx.fillRect(x+20,130,180,140);
+        ctx.strokeStyle='#1f2626'; ctx.lineWidth=3; ctx.strokeRect(x+20,130,180,140);
+        ctx.fillStyle='#fff'; ctx.font='700 15px system-ui'; ctx.textAlign='left';
+        ctx.fillText('Don't Read', x+32, 165);
+        ctx.fillText('the Note >3', x+32, 188);
+        ctx.fillStyle='#f5c518'; ctx.fillRect(x+32,205,90,4);
+      }
+    }
+    // клетка на полу (лёгкий ритм)
+    ctx.strokeStyle='rgba(0,0,0,0.05)'; ctx.lineWidth=1;
+    const foff = bgScroll % 60;
+    for(let x=-foff;x<W;x+=60){ ctx.beginPath(); ctx.moveTo(x,GROUND_Y); ctx.lineTo(x,H); ctx.stroke(); }
+  }
+
+  function drawObstacle(o){
+    const y = GROUND_Y;
+    if(o.type==='backpack'){
+      ctx.fillStyle='#3a4a6b'; ctx.fillRect(o.x, y-o.h, o.w, o.h);
+      ctx.fillStyle='#2c3a55'; ctx.fillRect(o.x+6, y-o.h+8, o.w-12, o.h-16);
+      ctx.fillStyle='#f5c518'; ctx.fillRect(o.x+8, y-o.h+4, o.w-16, 6);
+      ctx.fillStyle='#222'; ctx.font='700 11px system-ui'; ctx.textAlign='center';
+      ctx.fillStyle='#fff'; ctx.fillText('РЮКЗАК', o.x+o.w/2, y-8);
+    } else if(o.type==='desk'){
+      ctx.fillStyle='#8a6d4b'; ctx.fillRect(o.x, y-o.h, o.w, 14);
+      ctx.fillStyle='#6e5638'; ctx.fillRect(o.x+6, y-o.h+14, 8, o.h-14);
+      ctx.fillRect(o.x+o.w-14, y-o.h+14, 8, o.h-14);
+      // стопка учебников сверху
+      ctx.fillStyle='#c0392b'; ctx.fillRect(o.x+8, y-o.h-18, o.w-16, 10);
+      ctx.fillStyle='#2471a3'; ctx.fillRect(o.x+12, y-o.h-28, o.w-24, 10);
+      ctx.fillStyle='#fff'; ctx.font='700 10px system-ui'; ctx.textAlign='center';
+      ctx.fillText('УЧЕБНИКИ', o.x+o.w/2, y-o.h+10);
+    } else if(o.type==='puddle'){
+      ctx.fillStyle='#7fb3d5'; ctx.beginPath(); ctx.ellipse(o.x+o.w/2, y-4, o.w/2, 7, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle='#aed6f1'; ctx.beginPath(); ctx.ellipse(o.x+o.w/2-10, y-5, 18, 3, 0, 0, 6.29); ctx.fill();
+      ctx.fillStyle='#333'; ctx.font='700 10px system-ui'; ctx.textAlign='center';
+      ctx.fillText('ЛУЖА', o.x+o.w/2, y-14);
+    }
+  }
+
+  function drawPerson(x, groundY, opts){
+    // opts: {skin, hair, shirt, pants, isKris, surrender, stumble, slip}
+    const bob = opts.grounded && !opts.surrender ? Math.abs(Math.sin(runCycle*2))*3 : 0;
+    const y = groundY - bob;
+    const legSwing = opts.grounded && !opts.surrender ? Math.sin(runCycle*2)*10 : 0;
+    const stumble = opts.stumble ? Math.sin(performance.now()/40)*4 : 0;
+    const slip = opts.slip ? 6 : 0;
+    ctx.save();
+    ctx.translate(x+stumble+slip, y);
+
+    // ноги
+    ctx.strokeStyle=opts.pants; ctx.lineWidth=7; ctx.lineCap='round';
+    ctx.beginPath();
+    ctx.moveTo(0,-28); ctx.lineTo(legSwing, 0);
+    ctx.moveTo(0,-28); ctx.lineTo(-legSwing, 0);
+    ctx.stroke();
+    // тело
+    ctx.fillStyle=opts.shirt;
+    roundRect(-13,-58,26,32,7); ctx.fill();
+    // голова
+    ctx.fillStyle=opts.skin; ctx.beginPath(); ctx.arc(0,-70,13,0,6.29); ctx.fill();
+    // волосы
+    ctx.fillStyle=opts.hair; ctx.beginPath(); ctx.arc(0,-74,13,3.14,6.29); ctx.fill();
+    if(opts.isKris){ ctx.fillRect(-13,-74,26,6); }
+    // глаза (точка)
+    ctx.fillStyle='#222'; ctx.beginPath(); ctx.arc(5,-70,1.8,0,6.29); ctx.fill();
+    // руки
+    ctx.strokeStyle=opts.skin; ctx.lineWidth=6;
+    if(opts.surrender){
+      ctx.beginPath(); ctx.moveTo(-8,-52); ctx.lineTo(-20,-72); ctx.moveTo(8,-52); ctx.lineTo(20,-72); ctx.stroke();
+    } else if(opts.isKris){
+      // держит записку впереди
+      ctx.beginPath(); ctx.moveTo(8,-50); ctx.lineTo(20,-42); ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.fillRect(18,-52,16,12);
+      ctx.strokeStyle='#ccc'; ctx.lineWidth=1; ctx.strokeRect(18,-52,16,12);
+      ctx.fillStyle='#333'; ctx.font='700 8px system-ui'; ctx.textAlign='center'; ctx.fillText('>3',26,-43);
+    } else {
+      // тянет руку вперёд
+      ctx.beginPath(); ctx.moveTo(8,-50); ctx.lineTo(24,-46); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-8,-50); ctx.lineTo(-14,-34+legSwing*0.5); ctx.stroke();
+    }
+    ctx.restore();
+
+    // подпись >3 над преследователем при приближении
+    if(!opts.isKris && gap<=2 && !opts.surrender){
+      ctx.fillStyle='#333'; ctx.font='800 14px system-ui'; ctx.textAlign='center';
+      ctx.fillText(gap===2?'>3':'>3 !', x, y-100);
+    }
+    if(opts.surrender){
+      ctx.fillStyle='#333'; ctx.font='800 14px system-ui'; ctx.textAlign='center';
+      ctx.fillText('<3', x, y-100);
+    }
+  }
+  function roundRect(x,y,w,h,r){
+    ctx.beginPath();
+    ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+    ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+  }
+
+  function drawConfetti(dt){
+    for(const c of confetti){
+      c.x+=c.vx*dt; c.y+=c.vy*dt; c.rot+=c.vr*dt;
+      if(c.y>H+20){ c.y=-20; c.x=Math.random()*W; }
+      ctx.save(); ctx.translate(c.x,c.y); ctx.rotate(c.rot);
+      ctx.fillStyle=c.c; ctx.fillRect(-c.w/2,-c.h/2,c.w,c.h);
+      ctx.restore();
+    }
+  }
+
+  // ---------- Главный цикл ----------
+  function loop(ts){
+    requestAnimationFrame(loop);
+    const dt = Math.min(0.033, (ts-lastTs)/1000 || 0.016);
+    lastTs=ts;
+
+    const inGame = (state==='playing'||state==='paused'||state==='finale'||state==='gameover');
+    const moving = (state==='playing') ? speed() : (state==='menu'? 60 : 0);
+
+    if(state==='playing'){
+      gameTime+=dt;
+      runCycle+=dt* (speed()/90);
+      bgScroll+= speed()*dt;
+      if(shakeT>0) shakeT-=dt;
+      if(invulnT>0) invulnT-=dt;
+      if(slipT>0) slipT-=dt;
+      if(burstT>0) burstT-=dt;
+
+      // физика Крис
+      kris.vy+=2400*dt;
+      kris.y+=kris.vy*dt;
+      if(kris.y>=GROUND_Y){ kris.y=GROUND_Y; kris.vy=0; kris.grounded=true; kris.jumps=0; }
+      else kris.grounded=false;
+
+      // спавн препятствий
+      spawnT-=dt;
+      if(spawnT<=0){
+        spawnObstacle();
+        const c=circle();
+        const base = c===1? 1.15 : c===2? 0.95 : 0.8;
+        spawnT = base + Math.random()*0.7;
+      }
+      bonusSpawnT-=dt;
+      if(bonusSpawnT<=0){ spawnBonus(); bonusSpawnT=4+Math.random()*4; }
+
+      // пасхалка на 30-й секунде каждого круга
+      const t=timeInCircle(), c=circle();
+      if(t>=30 && easterEggCircle!==c){
+        easterEggCircle=c; easterEggPhase=1;
+        sGlitch();
+        flashEl.style.opacity='0.9';
+        setTimeout(()=>{ flashEl.style.opacity='0'; },60);
+        setTimeout(()=>{ if(easterEggPhase===1){ easterEggPhase=2; sPage(); } },100);
+      }
+      if(t>32 && easterEggPhase===2) easterEggPhase=0;
+
+      // финал минуты
+      if(t<0.05 && gameTime>1 && finaleShownForCircle!==c-1 && c>1){
+        // переход круга уже случился — показываем финал за предыдущий круг
+      }
+      // проверяем пересечение 60s: если timeInCircle только что обнулился
+      if(gameTime>=60 && finaleShownForCircle < Math.floor(gameTime/60)){
+        finaleShownForCircle = Math.floor(gameTime/60);
+        showFinale();
+      }
+
+      // движение препятствий
+      for(const o of obstacles) o.x-=speed()*dt;
+      obstacles=obstacles.filter(o=>o.x+o.w>-20);
+      for(const b of bonuses){ b.x-=speed()*dt; b.bob+=dt*3; }
+      bonuses=bonuses.filter(b=>b.x>-30 && !b.taken);
+
+      // столкновения
+      const kx=kris.x, ky=kris.y-kris.h, kw=kris.w, kh=kris.h;
+      for(const o of obstacles){
+        if(o.hit) continue;
+        const oy = o.type==='puddle' ? GROUND_Y-10 : GROUND_Y-o.h;
+        const oh = o.type==='puddle' ? 10 : o.h;
+        const overlap = kx < o.x+o.w && kx+kw > o.x && ky < oy+oh && ky+kh > oy;
+        if(overlap){
+          if(o.type==='puddle'){
+            if(kris.grounded && slipT<=0){ slipT=0.9; sSlip(); o.hit=true; doStumble('slip'); }
+          } else {
+            o.hit=true; doStumble('hit');
+          }
+        }
+      }
+      // бонусы
+      for(const b of bonuses){
+        const dx=(kx+kw/2)-(b.x+14), dy=(ky+kh/2)-b.y;
+        if(Math.abs(dx)<36 && Math.abs(dy)<44){
+          b.taken=true; burstT=1.2;
+          if(gap<3) gap++;
+          sBonus();
+          // всплывающий текст
+          ctx.fillStyle='#333'; ctx.font='800 13px system-ui'; ctx.textAlign='center';
+        }
+      }
+
+      refreshNote();
+      // HUD
+      $('hudTime').textContent = fmtTime(gameTime);
+      $('hudCircle').textContent = circle();
+      $('hudDist').textContent = distM()+' м';
+      $('hudGap').textContent = 'Дистанция: '+'●'.repeat(Math.max(0,gap))+'○'.repeat(3-Math.max(0,gap)) + (gap===0?' — поймала!':'');
+    } else if(state==='menu'){
+      bgScroll+=60*dt; runCycle+=dt*2;
+    } else if(state==='finale'){
+      drawConfetti(dt);
+    }
+
+    // ---------- Отрисовка ----------
+    ctx.save();
+    if(shakeT>0){ ctx.translate((Math.random()-0.5)*10,(Math.random()-0.5)*8); }
+    drawBG(dt);
+
+    // бонусы
+    for(const b of bonuses){
+      const yy=b.y+Math.sin(b.bob)*5;
+      ctx.font='28px system-ui'; ctx.textAlign='center';
+      ctx.fillText(b.kind, b.x+14, yy+10);
+    }
+    // препятствия
+    for(const o of obstacles) drawObstacle(o);
+
+    // позиции персонажей
+    const chaserX = chaserSurrender ? kris.x-110 : kris.x - (gap*85+50);
+    const chaserGround = GROUND_Y;
+    // тень
+    ctx.fillStyle='rgba(0,0,0,0.10)';
+    ctx.beginPath(); ctx.ellipse(kris.x+17, GROUND_Y+8, 22, 5, 0, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(chaserX+17, GROUND_Y+8, 22, 5, 0, 0, 6.29); ctx.fill();
+
+    const blink = invulnT>0 && Math.floor(performance.now()/90)%2===0;
+    if(!blink){
+      drawPerson(chaserX, chaserGround, {skin:'#f2c9a0', hair:'#222', shirt:'#e74c3c', pants:'#333', isKris:false, grounded:true, surrender:chaserSurrender});
+      drawPerson(kris.x, kris.y, {skin:'#ffe0bd', hair:'#8b5a2b', shirt:'#2471a3', pants:'#1a5276', isKris:true, grounded:kris.grounded, stumble:shakeT>0, slip:slipT>0});
+    }
+
+    // подсказка прыжка в начале
+    if(state==='playing' && gameTime<3){
+      ctx.fillStyle='rgba(51,51,51,0.85)'; ctx.font='700 13px system-ui'; ctx.textAlign='center';
+      ctx.fillText('Пробел / тап — прыжок · двойной — выше', W/2, H-18);
+    }
+    ctx.restore();
+
+    if(state==='finale') drawConfetti(0); // уже обновлено выше, рисуем поверх
+  }
+
+  function doStumble(kind){
+    gap--;
+    shakeT=0.35; invulnT=1.0;
+    sThud();
+    if(gap<=0){ gameOver(); }
+  }
+  function fmtTime(s){
+    const m=Math.floor(s/60), sec=Math.floor(s%60);
+    return m+':'+String(sec).padStart(2,'0');
+  }
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
