@@ -36,11 +36,22 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle :app:assembleDebug --no-daemon --console=plain 2>&1 | tee build.log || {
-            details=$(tail -n 120 build.log | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
-            echo "::error::$details"
-            exit 1
-          }
+          for attempt in 1 2 3; do
+            if gradle :app:assembleDebug --no-daemon --console=plain 2>&1 | tee build.log; then
+              exit 0
+            fi
+            # Maven Central can temporarily rate-limit shared GitHub runner IPs.
+            # Do not retry compilation or other permanent failures.
+            if [ "$attempt" -lt 3 ] && grep -q 'Received status code 429' build.log; then
+              delay=$((attempt * 45))
+              echo "Maven rate limit; retrying in ${delay}s (attempt ${attempt}/3)..."
+              sleep "$delay"
+            else
+              details=$(tail -n 120 build.log | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g')
+              echo "::error::$details"
+              exit 1
+            fi
+          done
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
